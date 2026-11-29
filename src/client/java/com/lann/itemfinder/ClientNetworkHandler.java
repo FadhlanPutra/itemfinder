@@ -23,4 +23,9 @@ public class ClientNetworkHandler {
         ItemFinderMod.LOGGER.info("[ItemFinder] C2S sendSearchAllRequest query='" + query + "'");
         ClientPacketDistributor.sendToServer(new SearchPacket("*" + query)); // prefix * = contains mode
     }
+
+    public static void sendSearchExactRequest(String itemId) {
+        ItemFinderMod.LOGGER.info("[ItemFinder] C2S sendSearchExactRequest itemId='" + itemId + "'");
+        ClientPacketDistributor.sendToServer(new SearchPacket(itemId));
+    }
 }

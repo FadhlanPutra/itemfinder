@@ -34,6 +34,26 @@ public class PacketCodecTest {
     }
 
     @Test
+    void exactAndContainsPacketsRemainDistinct() {
+        SearchPacket exact = new SearchPacket("diamond");
+        SearchPacket contains = new SearchPacket("*dia");
+
+        Assertions.assertFalse(exact.itemId.startsWith("*"));
+        Assertions.assertTrue(contains.itemId.startsWith("*"));
+        Assertions.assertEquals("diamond", exact.itemId);
+        Assertions.assertEquals("*dia", contains.itemId);
+    }
+
+    @Test
+    void serverStatusPacket_roundTrip() {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        ServerStatusPacket original = new ServerStatusPacket();
+        ServerStatusPacket.STREAM_CODEC.encode(buf, original);
+        ServerStatusPacket decoded = ServerStatusPacket.STREAM_CODEC.decode(buf);
+        Assertions.assertNotNull(decoded);
+    }
+
+    @Test
     void searchResultPacket_roundTrip_preservesAllFields() {
         Map<String, Integer> items1 = new HashMap<>();
         items1.put("diamond", 5);

@@ -298,7 +298,7 @@ public class SearchScreen extends Screen {
         ItemFinderMod.LOGGER.info("[ItemFinder] doSearch: serverHasMod=" + ServerDetector.serverHasMod() + ", targetId=" + targetId);
         if (ServerDetector.serverHasMod()) {
             ClientNetworkHandler.onResultReceived = results -> handleResults(results, label, false);
-            ClientNetworkHandler.sendSearchAllRequest(targetId);
+            ClientNetworkHandler.sendSearchExactRequest(targetId);
         } else {
             BlockPos playerPos = client.player.blockPosition();
             List<CacheManager.CacheSearchResult> cacheResults =

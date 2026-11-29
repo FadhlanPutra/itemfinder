@@ -12,6 +12,11 @@ public class ServerDetector {
         return serverHasMod;
     }
 
+    public static void markServerHasMod() {
+        serverHasMod = true;
+        ItemFinderMod.LOGGER.info("[ItemFinder] Server has mod: true");
+    }
+
     public static void register() {
     }
 
