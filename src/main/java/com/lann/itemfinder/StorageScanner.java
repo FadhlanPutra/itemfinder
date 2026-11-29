@@ -14,6 +14,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
 import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.core.Direction;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -98,13 +102,11 @@ public class StorageScanner {
                         continue;
                     }
 
-                    if (blockEntity instanceof Container container) {
-                        Map<String, Integer> items = new HashMap<>();
-                        int found = countMatchingExact(container, targetItemId, items);
-                        if (found > 0) {
-                            String blockId = ContainerDisplayNames.blockIdFull(blockEntity);
-                            results.add(new SearchResult(pos, blockId, found, items));
-                        }
+                    Map<String, Integer> items = new HashMap<>();
+                    int found = countMatchingExact(serverLevel, pos, blockEntity, targetItemId, items);
+                    if (found > 0) {
+                        String blockId = ContainerDisplayNames.blockIdFull(blockEntity);
+                        results.add(new SearchResult(pos, blockId, found, items));
                     }
                 }
             }
@@ -137,6 +139,12 @@ public class StorageScanner {
                 if (found > 0) {
                     BlockPos entityPos = entity.blockPosition();
                     results.add(new SearchResult(entityPos, typeName, found, items));
+                }
+            } else {
+                Map<String, Integer> items = new HashMap<>();
+                int found = countMatchingExact(entity, targetItemId, items);
+                if (found > 0) {
+                    results.add(new SearchResult(entity.blockPosition(), entityId(entity), found, items));
                 }
             }
         }
@@ -176,13 +184,11 @@ public class StorageScanner {
                         continue;
                     }
 
-                    if (blockEntity instanceof Container container) {
-                        Map<String, Integer> items = new HashMap<>();
-                        int found = countMatchingContains(container, lowerQuery, items);
-                        if (found > 0) {
-                            String blockId = ContainerDisplayNames.blockIdFull(blockEntity);
-                            results.add(new SearchResult(pos, blockId, found, items));
-                        }
+                    Map<String, Integer> items = new HashMap<>();
+                    int found = countMatchingContains(serverLevel, pos, blockEntity, lowerQuery, items);
+                    if (found > 0) {
+                        String blockId = ContainerDisplayNames.blockIdFull(blockEntity);
+                        results.add(new SearchResult(pos, blockId, found, items));
                     }
                 }
             }
@@ -202,6 +208,10 @@ public class StorageScanner {
                 Map<String, Integer> items = new HashMap<>();
                 int found = countMatchingContains(container, lowerQuery, items);
                 if (found > 0) results.add(new SearchResult(entity.blockPosition(), typeName, found, items));
+            } else {
+                Map<String, Integer> items = new HashMap<>();
+                int found = countMatchingContains(entity, lowerQuery, items);
+                if (found > 0) results.add(new SearchResult(entity.blockPosition(), entityId(entity), found, items));
             }
         }
 
@@ -223,6 +233,62 @@ public class StorageScanner {
         return total;
     }
 
+    private static int countMatchingExact(ServerLevel level, BlockPos pos, BlockEntity blockEntity,
+                                          String targetItemId, Map<String, Integer> items) {
+        if (blockEntity instanceof Container container) {
+            int found = countMatchingExact(container, targetItemId, items);
+            if (found > 0) return found;
+        }
+
+        ResourceHandler<ItemResource> handler = Capabilities.Item.BLOCK.getCapability(
+            level,
+            pos,
+            blockEntity.getBlockState(),
+            blockEntity,
+            null
+        );
+        if (handler == null) {
+            for (Direction direction : Direction.values()) {
+                handler = Capabilities.Item.BLOCK.getCapability(
+                    level, pos, blockEntity.getBlockState(), blockEntity, direction
+                );
+                if (handler != null) break;
+            }
+        }
+        return countMatchingExact(handler, targetItemId, items);
+    }
+
+    private static int countMatchingExact(Entity entity, String targetItemId, Map<String, Integer> items) {
+        ResourceHandler<ItemResource> handler = Capabilities.Item.ENTITY.getCapability(entity, null);
+        int found = countMatchingExact(handler, targetItemId, items);
+        if (found > 0) return found;
+        for (Direction direction : Direction.values()) {
+            handler = Capabilities.Item.ENTITY_AUTOMATION.getCapability(entity, direction);
+            found = countMatchingExact(handler, targetItemId, items);
+            if (found > 0) return found;
+        }
+        return 0;
+    }
+
+    private static int countMatchingExact(ResourceHandler<ItemResource> handler,
+                                          String targetItemId, Map<String, Integer> items) {
+        if (handler == null) return 0;
+
+        int total = 0;
+        for (int slot = 0; slot < handler.size(); slot++) {
+            ItemResource resource = handler.getResource(slot);
+            if (resource == null || resource.isEmpty()) continue;
+            String itemId = BuiltInRegistries.ITEM.getKey(resource.getItem()).getPath();
+            long amount = handler.getAmountAsLong(slot);
+            if (itemId.equals(targetItemId) && amount > 0) {
+                int count = (int) Math.min(amount, Integer.MAX_VALUE);
+                total += count;
+                items.merge(itemId, count, Integer::sum);
+            }
+        }
+        return total;
+    }
+
     private static int countMatchingContains(Container container, String query, Map<String, Integer> items) {
         int total = 0;
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
@@ -234,6 +300,59 @@ public class StorageScanner {
                     total += stack.getCount();
                     items.merge(itemId, stack.getCount(), Integer::sum);
                 }
+            }
+        }
+        return total;
+    }
+
+    private static int countMatchingContains(ServerLevel level, BlockPos pos, BlockEntity blockEntity,
+                                             String query, Map<String, Integer> items) {
+        if (blockEntity instanceof Container container) {
+            int found = countMatchingContains(container, query, items);
+            if (found > 0) return found;
+        }
+
+        ResourceHandler<ItemResource> handler = Capabilities.Item.BLOCK.getCapability(
+            level, pos, blockEntity.getBlockState(), blockEntity, null
+        );
+        if (handler == null) {
+            for (Direction direction : Direction.values()) {
+                handler = Capabilities.Item.BLOCK.getCapability(
+                    level, pos, blockEntity.getBlockState(), blockEntity, direction
+                );
+                if (handler != null) break;
+            }
+        }
+        return countMatchingContains(handler, query, items);
+    }
+
+    private static int countMatchingContains(Entity entity, String query, Map<String, Integer> items) {
+        ResourceHandler<ItemResource> handler = Capabilities.Item.ENTITY.getCapability(entity, null);
+        int found = countMatchingContains(handler, query, items);
+        if (found > 0) return found;
+        for (Direction direction : Direction.values()) {
+            handler = Capabilities.Item.ENTITY_AUTOMATION.getCapability(entity, direction);
+            found = countMatchingContains(handler, query, items);
+            if (found > 0) return found;
+        }
+        return 0;
+    }
+
+    private static int countMatchingContains(ResourceHandler<ItemResource> handler,
+                                             String query, Map<String, Integer> items) {
+        if (handler == null) return 0;
+
+        int total = 0;
+        for (int slot = 0; slot < handler.size(); slot++) {
+            ItemResource resource = handler.getResource(slot);
+            if (resource == null || resource.isEmpty()) continue;
+            String itemId = BuiltInRegistries.ITEM.getKey(resource.getItem()).getPath().toLowerCase();
+            String displayName = resource.getHoverName().getString().toLowerCase();
+            long amount = handler.getAmountAsLong(slot);
+            if ((itemId.contains(query) || displayName.contains(query)) && amount > 0) {
+                int count = (int) Math.min(amount, Integer.MAX_VALUE);
+                total += count;
+                items.merge(itemId, count, Integer::sum);
             }
         }
         return total;
