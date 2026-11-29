@@ -4,6 +4,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.fml.loading.FMLLoader;
 
 /**
  * Single helper for player-visible container names.
@@ -57,6 +58,9 @@ public final class ContainerDisplayNames {
      */
     public static String displayNameForId(String containerId) {
         if (containerId == null || containerId.isEmpty()) return "?";
+        if (FMLLoader.getCurrentOrNull() == null) {
+            return titleCase(normalizeLegacy(containerId));
+        }
         String name = resolveBlockName(containerId);
         if (name != null) return name;
         name = resolveEntityName(containerId);

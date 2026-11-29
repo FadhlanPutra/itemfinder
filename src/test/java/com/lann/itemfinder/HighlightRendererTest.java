@@ -12,8 +12,7 @@ public class HighlightRendererTest {
 
     @BeforeAll
     static void beforeAll() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        net.minecraft.server.Bootstrap.bootStrap();
+        // Unit tests do not boot a FML loader.
     }
 
     @AfterEach

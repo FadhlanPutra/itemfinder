@@ -6,6 +6,7 @@ import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.*;
 import java.nio.file.Path;
+import java.nio.file.Files;
 
 public class ConfigManager {
 
@@ -45,6 +46,7 @@ public class ConfigManager {
 
     public static void load() {
         if (!configPath().toFile().exists()) {
+            current = new Config();
             save();
             return;
         }
@@ -58,6 +60,12 @@ public class ConfigManager {
     }
 
     public static void save() {
+        try {
+            Files.createDirectories(configPath().getParent());
+        } catch (Exception e) {
+            ItemFinderMod.LOGGER.warn("Failed to create config directory: " + e.getMessage());
+            return;
+        }
         try (Writer writer = new FileWriter(configPath().toFile())) {
             GSON.toJson(current, writer);
         } catch (Exception e) {
