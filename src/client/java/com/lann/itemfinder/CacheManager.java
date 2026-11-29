@@ -14,7 +14,7 @@ import java.util.Map;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLPaths;
 import net.minecraft.core.BlockPos;
 
 public class CacheManager {
@@ -78,8 +78,16 @@ public class CacheManager {
     // ── State ───────────────────────────────────────────────────────────────
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path CACHE_DIR = FabricLoader.getInstance()
-        .getGameDir().resolve("itemfinder_cache");
+    private static final Path CACHE_DIR =
+        Path.of(System.getProperty("user.dir"), "itemfinder_cache");
+
+    private static Path cacheDir() {
+        try {
+            return FMLPaths.GAMEDIR.get().resolve("itemfinder_cache");
+        } catch (Exception e) {
+            return CACHE_DIR;
+        }
+    }
 
     private static ServerCache currentCache = null;
     private static String currentServerKey  = null;
@@ -229,8 +237,8 @@ public class CacheManager {
 
     private static ServerCache load(String key) {
         try {
-            Files.createDirectories(CACHE_DIR);
-            Path file = CACHE_DIR.resolve(key + ".json");
+            Files.createDirectories(cacheDir());
+            Path file = cacheDir().resolve(key + ".json");
             if (!Files.exists(file)) return new ServerCache(key);
             try (Reader r = new FileReader(file.toFile())) {
                 ServerCache cache = GSON.fromJson(r, ServerCache.class);
@@ -245,8 +253,8 @@ public class CacheManager {
     private static void save() {
         if (currentCache == null || currentServerKey == null) return;
         try {
-            Files.createDirectories(CACHE_DIR);
-            Path file = CACHE_DIR.resolve(currentServerKey + ".json");
+            Files.createDirectories(cacheDir());
+            Path file = cacheDir().resolve(currentServerKey + ".json");
             try (Writer w = new FileWriter(file.toFile())) {
                 GSON.toJson(currentCache, w);
             }

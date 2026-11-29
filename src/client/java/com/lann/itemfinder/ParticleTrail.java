@@ -1,6 +1,5 @@
 package com.lann.itemfinder;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
@@ -10,6 +9,9 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.Minecraft;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 public class ParticleTrail {
 
@@ -59,7 +61,11 @@ public class ParticleTrail {
     }
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft client = Minecraft.getInstance();
             if (!ConfigManager.get().particleTrail) return;
             if (targets.isEmpty()) return;
             if (!HighlightRenderer.isActive()) {
@@ -106,6 +112,5 @@ public class ParticleTrail {
                     );
                 }
             }
-        });
     }
 }

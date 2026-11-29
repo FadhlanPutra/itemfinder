@@ -2,7 +2,7 @@ package com.lann.itemfinder;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.*;
 import java.nio.file.Path;
@@ -10,8 +10,16 @@ import java.nio.file.Path;
 public class ConfigManager {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path CONFIG_PATH = FabricLoader.getInstance()
-        .getConfigDir().resolve("itemfinder.json");
+    private static final Path CONFIG_PATH =
+        Path.of(System.getProperty("user.dir"), "config", "itemfinder.json");
+
+    private static Path configPath() {
+        try {
+            return FMLPaths.CONFIGDIR.get().resolve("itemfinder.json");
+        } catch (Exception e) {
+            return CONFIG_PATH;
+        }
+    }
 
     public static class Config {
         public int radius = 50;
@@ -36,11 +44,11 @@ public class ConfigManager {
     }
 
     public static void load() {
-        if (!CONFIG_PATH.toFile().exists()) {
+        if (!configPath().toFile().exists()) {
             save();
             return;
         }
-        try (Reader reader = new FileReader(CONFIG_PATH.toFile())) {
+        try (Reader reader = new FileReader(configPath().toFile())) {
             current = GSON.fromJson(reader, Config.class);
             if (current == null) current = new Config();
         } catch (Exception e) {
@@ -50,7 +58,7 @@ public class ConfigManager {
     }
 
     public static void save() {
-        try (Writer writer = new FileWriter(CONFIG_PATH.toFile())) {
+        try (Writer writer = new FileWriter(configPath().toFile())) {
             GSON.toJson(current, writer);
         } catch (Exception e) {
             ItemFinderMod.LOGGER.warn("Failed to save config: " + e.getMessage());
