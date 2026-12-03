@@ -18,6 +18,8 @@ import net.minecraft.core.Direction;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -25,6 +27,40 @@ import java.util.List;
 import java.util.Map;
 
 public class StorageScanner {
+    private static final int MAX_RESULTS = 500;
+
+    private static void scanBlockEntities(ServerLevel serverLevel, BlockPos center, int radius,
+                                          BlockEntityScanner scanner) {
+        int minChunkX = (center.getX() - radius) >> 4;
+        int maxChunkX = (center.getX() + radius) >> 4;
+        int minChunkZ = (center.getZ() - radius) >> 4;
+        int maxChunkZ = (center.getZ() + radius) >> 4;
+
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                var chunkAccess = serverLevel.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
+                if (!(chunkAccess instanceof LevelChunk chunk)) continue;
+
+                for (Map.Entry<BlockPos, BlockEntity> entry : chunk.getBlockEntities().entrySet()) {
+                    BlockPos pos = entry.getKey();
+                    if (Math.abs(pos.getX() - center.getX()) > radius
+                        || Math.abs(pos.getY() - center.getY()) > radius
+                        || Math.abs(pos.getZ() - center.getZ()) > radius) {
+                        continue;
+                    }
+                    BlockEntity blockEntity = entry.getValue();
+                    if (blockEntity != null && !blockEntity.isRemoved()) {
+                        scanner.scan(pos, blockEntity);
+                    }
+                }
+            }
+        }
+    }
+
+    @FunctionalInterface
+    private interface BlockEntityScanner {
+        void scan(BlockPos pos, BlockEntity blockEntity);
+    }
 
     /**
      * Full entity type id (e.g. {@code minecraft:oak_chest_boat}), so the client
@@ -70,47 +106,35 @@ public class StorageScanner {
                                                 int radius, String targetItemId) {
         List<SearchResult> results = new ArrayList<>();
 
-        for (int x = -radius; x <= radius; x++) {
-            for (int y = -radius; y <= radius; y++) {
-                for (int z = -radius; z <= radius; z++) {
-                    BlockPos pos = center.offset(x, y, z);
-
-                    var blockState = serverLevel.getBlockState(pos);
-                    if (blockState.isAir() || !blockState.hasBlockEntity()) continue;
-
-                    BlockEntity blockEntity = serverLevel.getBlockEntity(pos);
-                    if (blockEntity == null) continue;
-
+        scanBlockEntities(serverLevel, center, radius, (pos, blockEntity) -> {
                     if (blockEntity instanceof EnderChestBlockEntity) {
                         var serverPlayer = server.getPlayerList().getPlayerByName(playerName);
                         if (serverPlayer != null) {
                             Map<String, Integer> items = new HashMap<>();
                             int found = countMatchingExact(serverPlayer.getEnderChestInventory(), targetItemId, items);
                             if (found > 0) {
-                                results.add(new SearchResult(pos, "minecraft:ender_chest", found, items));
+                                if (results.size() < MAX_RESULTS) results.add(new SearchResult(pos, "minecraft:ender_chest", found, items));
                             }
                         }
-                        continue;
+                        return;
                     }
 
                     if (blockEntity instanceof DecoratedPotBlockEntity) {
                         Map<String, Integer> items = new HashMap<>();
                         int found = countMatchingExact((Container) blockEntity, targetItemId, items);
                         if (found > 0) {
-                            results.add(new SearchResult(pos, "minecraft:decorated_pot", found, items));
+                            if (results.size() < MAX_RESULTS) results.add(new SearchResult(pos, "minecraft:decorated_pot", found, items));
                         }
-                        continue;
+                        return;
                     }
 
                     Map<String, Integer> items = new HashMap<>();
                     int found = countMatchingExact(serverLevel, pos, blockEntity, targetItemId, items);
                     if (found > 0) {
                         String blockId = ContainerDisplayNames.blockIdFull(blockEntity);
-                        results.add(new SearchResult(pos, blockId, found, items));
+                        if (results.size() < MAX_RESULTS) results.add(new SearchResult(pos, blockId, found, items));
                     }
-                }
-            }
-        }
+        });
 
         AABB searchBox = new AABB(
             center.getX() - radius, center.getY() - radius, center.getZ() - radius,
@@ -158,41 +182,31 @@ public class StorageScanner {
         List<SearchResult> results = new ArrayList<>();
         String lowerQuery = query.toLowerCase().trim();
 
-        for (int x = -radius; x <= radius; x++) {
-            for (int y = -radius; y <= radius; y++) {
-                for (int z = -radius; z <= radius; z++) {
-                    BlockPos pos = center.offset(x, y, z);
-                    var blockState = serverLevel.getBlockState(pos);
-                    if (blockState.isAir() || !blockState.hasBlockEntity()) continue;
-                    BlockEntity blockEntity = serverLevel.getBlockEntity(pos);
-                    if (blockEntity == null) continue;
-
+        scanBlockEntities(serverLevel, center, radius, (pos, blockEntity) -> {
                     if (blockEntity instanceof EnderChestBlockEntity) {
                         var serverPlayer = server.getPlayerList().getPlayerByName(playerName);
                         if (serverPlayer != null) {
                             Map<String, Integer> items = new HashMap<>();
                             int found = countMatchingContains(serverPlayer.getEnderChestInventory(), lowerQuery, items);
-                            if (found > 0) results.add(new SearchResult(pos, "minecraft:ender_chest", found, items));
+                            if (found > 0 && results.size() < MAX_RESULTS) results.add(new SearchResult(pos, "minecraft:ender_chest", found, items));
                         }
-                        continue;
+                        return;
                     }
 
                     if (blockEntity instanceof DecoratedPotBlockEntity) {
                         Map<String, Integer> items = new HashMap<>();
                         int found = countMatchingContains((Container) blockEntity, lowerQuery, items);
-                        if (found > 0) results.add(new SearchResult(pos, "minecraft:decorated_pot", found, items));
-                        continue;
+                        if (found > 0 && results.size() < MAX_RESULTS) results.add(new SearchResult(pos, "minecraft:decorated_pot", found, items));
+                        return;
                     }
 
                     Map<String, Integer> items = new HashMap<>();
                     int found = countMatchingContains(serverLevel, pos, blockEntity, lowerQuery, items);
                     if (found > 0) {
                         String blockId = ContainerDisplayNames.blockIdFull(blockEntity);
-                        results.add(new SearchResult(pos, blockId, found, items));
+                        if (results.size() < MAX_RESULTS) results.add(new SearchResult(pos, blockId, found, items));
                     }
-                }
-            }
-        }
+        });
 
         AABB searchBox = new AABB(
             center.getX() - radius, center.getY() - radius, center.getZ() - radius,

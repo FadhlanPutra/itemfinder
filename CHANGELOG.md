@@ -11,6 +11,14 @@ Reference: https://keepachangelog.com/en/1.1.0/
 
  -->
 
+## [1.0.2] - 2026-12-03
+
+### FIXED
+- Server-side searches now enumerate loaded chunk block entities instead of scanning every block position in the radius.
+- Live server searches are detected reliably and exact item searches no longer fall back to stale cache results.
+- Modded NeoForge item-handler containers are included in exact and contains searches.
+- NeoForge runtime metadata accepts NeoForge 26.1.2.126 and newer builds.
+
 
 ## [1.0.1] - 2026-10-13
 
