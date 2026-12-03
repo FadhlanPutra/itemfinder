@@ -28,4 +28,9 @@ public class ClientNetworkHandler {
         ItemFinderMod.LOGGER.info("[ItemFinder] C2S sendSearchExactRequest itemId='" + itemId + "'");
         ClientPacketDistributor.sendToServer(new SearchPacket(itemId));
     }
+
+    public static void sendSearchSuffixRequest(String suffix) {
+        ItemFinderMod.LOGGER.info("[ItemFinder] C2S sendSearchSuffixRequest suffix='" + suffix + "'");
+        ClientPacketDistributor.sendToServer(new SearchPacket("~" + suffix));
+    }
 }

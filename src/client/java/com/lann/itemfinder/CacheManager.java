@@ -146,6 +146,11 @@ public class CacheManager {
         return search(playerPos, radius, (itemId, displayId) -> itemId.contains(lq));
     }
 
+    public static List<CacheSearchResult> searchSuffix(BlockPos playerPos, int radius, String suffix) {
+        String ls = suffix.toLowerCase();
+        return search(playerPos, radius, (itemId, displayId) -> itemId.endsWith(ls));
+    }
+
     private static List<CacheSearchResult> search(BlockPos playerPos, int radius,
                                                     java.util.function.BiPredicate<String, String> matcher) {
         List<CacheSearchResult> results = new ArrayList<>();

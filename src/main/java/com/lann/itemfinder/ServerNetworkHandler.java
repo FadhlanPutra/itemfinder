@@ -29,6 +29,15 @@ public class ServerNetworkHandler {
                         ConfigManager.get().radius,
                         query
                     );
+                } else if (packet.itemId.startsWith("~")) {
+                    String suffix = packet.itemId.substring(1);
+                    results = StorageScanner.scanSuffix(
+                        level.getServer(), level,
+                        player.getName().getString(),
+                        player.blockPosition(),
+                        ConfigManager.get().radius,
+                        suffix
+                    );
                 } else {
                     // Exact mode
                     results = StorageScanner.scanExact(

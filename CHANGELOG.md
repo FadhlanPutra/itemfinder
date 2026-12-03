@@ -11,6 +11,16 @@ Reference: https://keepachangelog.com/en/1.1.0/
 
  -->
 
+## [1.0.3] - 2026-12-03
+
+### ADDED
+- JEI-style scrollable item grid with suffix-based item filtering.
+- Server and cache suffix searches for all item IDs matching the typed ending.
+
+### CHANGED
+- Replaced the old fixed item-grid layout with a screen-height-aware scrollable layout.
+- Search entries now support finding item types by suffix instead of requiring one exact item ID.
+
 ## [1.0.2] - 2026-12-03
 
 ### FIXED
