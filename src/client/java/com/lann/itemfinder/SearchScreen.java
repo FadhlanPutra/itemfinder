@@ -176,10 +176,10 @@ public class SearchScreen extends Screen {
             String itemId   = id.getPath().toLowerCase();
             String dispName = item.getDefaultInstance().getHoverName().getString().toLowerCase();
 
-            if (matchesSuffix(itemId, dispName, lastQuery, ConfigManager.get().searchByEnglish)) {
+            if (matchesQuery(itemId, dispName, lastQuery, ConfigManager.get().searchByEnglish)
+                || matchesSuffix(itemId, dispName, lastQuery, ConfigManager.get().searchByEnglish)) {
                 matchingItems.add(new ItemStack(item));
             }
-            if (matchingItems.size() >= 500) break;
         }
     }
 
@@ -219,7 +219,7 @@ public class SearchScreen extends Screen {
             showingConfig
         );
         if (action == EnterAction.PICK_FIRST) {
-            doSearchSuffixForItem(matchingItems.get(0));
+            doSearch(matchingItems.get(0));
             return true;
         } else if (action == EnterAction.SCAN_ALL) {
             doSearchAll();
@@ -270,7 +270,7 @@ public class SearchScreen extends Screen {
         if (!showingResults && !showingConfig && !matchingItems.isEmpty()) {
             int slot = getSlotAt(mx, my);
             if (slot >= 0 && slot < matchingItems.size()) {
-                doSearchSuffixForItem(matchingItems.get(slot));
+                doSearch(matchingItems.get(slot));
                 return true;
             }
         }
@@ -297,10 +297,6 @@ public class SearchScreen extends Screen {
     }
 
     // ── Search methods ──────────────────────────────────────────────────────
-    private void doSearchSuffixForItem(ItemStack targetItem) {
-        doSearchAll();
-    }
-
     private void doSearch(ItemStack targetItem) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return;

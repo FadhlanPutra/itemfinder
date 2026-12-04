@@ -11,6 +11,13 @@ Reference: https://keepachangelog.com/en/1.1.0/
 
  -->
 
+## [1.0.4] - 2026-12-03
+
+### FIXED
+- Removed the 500-item grid limit that could hide valid registry items.
+- Restored radius-based server block scanning while retaining the JEI-style UI.
+- Added Netherite and generic suffix coverage to item search tests.
+
 ## [1.0.3] - 2026-12-03
 
 ### ADDED

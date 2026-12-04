@@ -29,4 +29,37 @@ public class SuffixSearchTest {
         Assertions.assertFalse(SearchScreen.matchesSuffix(
             "diamond", "Diamond", "   ", true));
     }
+
+    @Test
+    void netheriteIngotSuffixIsIncluded() {
+        Assertions.assertTrue(SearchScreen.matchesSuffix(
+            "netherite_ingot", "Netherite Ingot", "ingot", true));
+        Assertions.assertTrue(SearchScreen.matchesSuffix(
+            "netherite_scrap", "Netherite Scrap", "scrap", true));
+        Assertions.assertTrue(SearchScreen.matchesSuffix(
+            "netherite_upgrade_smithing_template",
+            "Netherite Upgrade Smithing Template",
+            "template",
+            true));
+    }
+
+    @Test
+    void genericItemRegistryIdsRemainSearchable() {
+        String[] itemIds = {
+            "netherite_ingot",
+            "diamond",
+            "oak_slab",
+            "bundle",
+            "trial_key",
+            "music_disc_5"
+        };
+        for (String itemId : itemIds) {
+            Assertions.assertTrue(SearchScreen.matchesQuery(
+                itemId,
+                itemId.replace('_', ' '),
+                itemId,
+                true),
+                itemId + " should remain searchable by its registry ID");
+        }
+    }
 }
