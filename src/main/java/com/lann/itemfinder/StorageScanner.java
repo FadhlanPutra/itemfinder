@@ -14,6 +14,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
 import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.core.Direction;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,6 +27,40 @@ import java.util.List;
 import java.util.Map;
 
 public class StorageScanner {
+    private static final int MAX_RESULTS = 500;
+
+    private static void scanBlockEntities(ServerLevel serverLevel, BlockPos center, int radius,
+                                          BlockEntityScanner scanner) {
+        int minChunkX = (center.getX() - radius) >> 4;
+        int maxChunkX = (center.getX() + radius) >> 4;
+        int minChunkZ = (center.getZ() - radius) >> 4;
+        int maxChunkZ = (center.getZ() + radius) >> 4;
+
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                var chunkAccess = serverLevel.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
+                if (!(chunkAccess instanceof LevelChunk chunk)) continue;
+
+                for (Map.Entry<BlockPos, BlockEntity> entry : chunk.getBlockEntities().entrySet()) {
+                    BlockPos pos = entry.getKey();
+                    if (Math.abs(pos.getX() - center.getX()) > radius
+                        || Math.abs(pos.getY() - center.getY()) > radius
+                        || Math.abs(pos.getZ() - center.getZ()) > radius) {
+                        continue;
+                    }
+                    BlockEntity blockEntity = entry.getValue();
+                    if (blockEntity != null && !blockEntity.isRemoved()) {
+                        scanner.scan(pos, blockEntity);
+                    }
+                }
+            }
+        }
+    }
+
+    @FunctionalInterface
+    private interface BlockEntityScanner {
+        void scan(BlockPos pos, BlockEntity blockEntity);
+    }
 
     /**
      * Full entity type id (e.g. {@code minecraft:oak_chest_boat}), so the client
@@ -70,41 +110,30 @@ public class StorageScanner {
             for (int y = -radius; y <= radius; y++) {
                 for (int z = -radius; z <= radius; z++) {
                     BlockPos pos = center.offset(x, y, z);
-
                     var blockState = serverLevel.getBlockState(pos);
                     if (blockState.isAir() || !blockState.hasBlockEntity()) continue;
-
                     BlockEntity blockEntity = serverLevel.getBlockEntity(pos);
                     if (blockEntity == null) continue;
-
                     if (blockEntity instanceof EnderChestBlockEntity) {
                         var serverPlayer = server.getPlayerList().getPlayerByName(playerName);
                         if (serverPlayer != null) {
                             Map<String, Integer> items = new HashMap<>();
                             int found = countMatchingExact(serverPlayer.getEnderChestInventory(), targetItemId, items);
-                            if (found > 0) {
-                                results.add(new SearchResult(pos, "minecraft:ender_chest", found, items));
-                            }
+                            if (found > 0) results.add(new SearchResult(pos, "minecraft:ender_chest", found, items));
                         }
                         continue;
                     }
-
                     if (blockEntity instanceof DecoratedPotBlockEntity) {
                         Map<String, Integer> items = new HashMap<>();
                         int found = countMatchingExact((Container) blockEntity, targetItemId, items);
-                        if (found > 0) {
-                            results.add(new SearchResult(pos, "minecraft:decorated_pot", found, items));
-                        }
+                        if (found > 0) results.add(new SearchResult(pos, "minecraft:decorated_pot", found, items));
                         continue;
                     }
-
-                    if (blockEntity instanceof Container container) {
-                        Map<String, Integer> items = new HashMap<>();
-                        int found = countMatchingExact(container, targetItemId, items);
-                        if (found > 0) {
-                            String blockId = ContainerDisplayNames.blockIdFull(blockEntity);
-                            results.add(new SearchResult(pos, blockId, found, items));
-                        }
+                    Map<String, Integer> items = new HashMap<>();
+                    int found = countMatchingExact(serverLevel, pos, blockEntity, targetItemId, items);
+                    if (found > 0) {
+                        String blockId = ContainerDisplayNames.blockIdFull(blockEntity);
+                        results.add(new SearchResult(pos, blockId, found, items));
                     }
                 }
             }
@@ -138,9 +167,54 @@ public class StorageScanner {
                     BlockPos entityPos = entity.blockPosition();
                     results.add(new SearchResult(entityPos, typeName, found, items));
                 }
+            } else {
+                Map<String, Integer> items = new HashMap<>();
+                int found = countMatchingExact(entity, targetItemId, items);
+                if (found > 0) {
+                    results.add(new SearchResult(entity.blockPosition(), entityId(entity), found, items));
+                }
             }
         }
 
+        return results;
+    }
+
+    public static List<SearchResult> scanSuffix(MinecraftServer server, ServerLevel serverLevel,
+                                                 String playerName, BlockPos center,
+                                                 int radius, String suffix) {
+        List<SearchResult> results = new ArrayList<>();
+        String lowerSuffix = suffix.toLowerCase().trim();
+        if (lowerSuffix.isEmpty()) return results;
+
+        for (int x = -radius; x <= radius; x++) {
+            for (int y = -radius; y <= radius; y++) {
+                for (int z = -radius; z <= radius; z++) {
+                    BlockPos pos = center.offset(x, y, z);
+                    var blockState = serverLevel.getBlockState(pos);
+                    if (blockState.isAir() || !blockState.hasBlockEntity()) continue;
+                    BlockEntity blockEntity = serverLevel.getBlockEntity(pos);
+                    if (blockEntity == null) continue;
+                    Map<String, Integer> items = new HashMap<>();
+                    int found = countMatchingSuffix(serverLevel, pos, blockEntity, lowerSuffix, items);
+                    if (found > 0) {
+                        String blockId = ContainerDisplayNames.blockIdFull(blockEntity);
+                        results.add(new SearchResult(pos, blockId, found, items));
+                    }
+                }
+            }
+        }
+
+        AABB searchBox = new AABB(
+            center.getX() - radius, center.getY() - radius, center.getZ() - radius,
+            center.getX() + radius, center.getY() + radius, center.getZ() + radius
+        );
+        for (Entity entity : serverLevel.getEntities(null, searchBox)) {
+            Map<String, Integer> items = new HashMap<>();
+            int found = countMatchingSuffix(entity, lowerSuffix, items);
+            if (found > 0 && results.size() < MAX_RESULTS) {
+                results.add(new SearchResult(entity.blockPosition(), entityId(entity), found, items));
+            }
+        }
         return results;
     }
 
@@ -158,7 +232,6 @@ public class StorageScanner {
                     if (blockState.isAir() || !blockState.hasBlockEntity()) continue;
                     BlockEntity blockEntity = serverLevel.getBlockEntity(pos);
                     if (blockEntity == null) continue;
-
                     if (blockEntity instanceof EnderChestBlockEntity) {
                         var serverPlayer = server.getPlayerList().getPlayerByName(playerName);
                         if (serverPlayer != null) {
@@ -168,21 +241,17 @@ public class StorageScanner {
                         }
                         continue;
                     }
-
                     if (blockEntity instanceof DecoratedPotBlockEntity) {
                         Map<String, Integer> items = new HashMap<>();
                         int found = countMatchingContains((Container) blockEntity, lowerQuery, items);
                         if (found > 0) results.add(new SearchResult(pos, "minecraft:decorated_pot", found, items));
                         continue;
                     }
-
-                    if (blockEntity instanceof Container container) {
-                        Map<String, Integer> items = new HashMap<>();
-                        int found = countMatchingContains(container, lowerQuery, items);
-                        if (found > 0) {
-                            String blockId = ContainerDisplayNames.blockIdFull(blockEntity);
-                            results.add(new SearchResult(pos, blockId, found, items));
-                        }
+                    Map<String, Integer> items = new HashMap<>();
+                    int found = countMatchingContains(serverLevel, pos, blockEntity, lowerQuery, items);
+                    if (found > 0) {
+                        String blockId = ContainerDisplayNames.blockIdFull(blockEntity);
+                        results.add(new SearchResult(pos, blockId, found, items));
                     }
                 }
             }
@@ -202,6 +271,10 @@ public class StorageScanner {
                 Map<String, Integer> items = new HashMap<>();
                 int found = countMatchingContains(container, lowerQuery, items);
                 if (found > 0) results.add(new SearchResult(entity.blockPosition(), typeName, found, items));
+            } else {
+                Map<String, Integer> items = new HashMap<>();
+                int found = countMatchingContains(entity, lowerQuery, items);
+                if (found > 0) results.add(new SearchResult(entity.blockPosition(), entityId(entity), found, items));
             }
         }
 
@@ -223,6 +296,62 @@ public class StorageScanner {
         return total;
     }
 
+    private static int countMatchingExact(ServerLevel level, BlockPos pos, BlockEntity blockEntity,
+                                          String targetItemId, Map<String, Integer> items) {
+        if (blockEntity instanceof Container container) {
+            int found = countMatchingExact(container, targetItemId, items);
+            if (found > 0) return found;
+        }
+
+        ResourceHandler<ItemResource> handler = Capabilities.Item.BLOCK.getCapability(
+            level,
+            pos,
+            blockEntity.getBlockState(),
+            blockEntity,
+            null
+        );
+        if (handler == null) {
+            for (Direction direction : Direction.values()) {
+                handler = Capabilities.Item.BLOCK.getCapability(
+                    level, pos, blockEntity.getBlockState(), blockEntity, direction
+                );
+                if (handler != null) break;
+            }
+        }
+        return countMatchingExact(handler, targetItemId, items);
+    }
+
+    private static int countMatchingExact(Entity entity, String targetItemId, Map<String, Integer> items) {
+        ResourceHandler<ItemResource> handler = Capabilities.Item.ENTITY.getCapability(entity, null);
+        int found = countMatchingExact(handler, targetItemId, items);
+        if (found > 0) return found;
+        for (Direction direction : Direction.values()) {
+            handler = Capabilities.Item.ENTITY_AUTOMATION.getCapability(entity, direction);
+            found = countMatchingExact(handler, targetItemId, items);
+            if (found > 0) return found;
+        }
+        return 0;
+    }
+
+    private static int countMatchingExact(ResourceHandler<ItemResource> handler,
+                                          String targetItemId, Map<String, Integer> items) {
+        if (handler == null) return 0;
+
+        int total = 0;
+        for (int slot = 0; slot < handler.size(); slot++) {
+            ItemResource resource = handler.getResource(slot);
+            if (resource == null || resource.isEmpty()) continue;
+            String itemId = BuiltInRegistries.ITEM.getKey(resource.getItem()).getPath();
+            long amount = handler.getAmountAsLong(slot);
+            if (itemId.equals(targetItemId) && amount > 0) {
+                int count = (int) Math.min(amount, Integer.MAX_VALUE);
+                total += count;
+                items.merge(itemId, count, Integer::sum);
+            }
+        }
+        return total;
+    }
+
     private static int countMatchingContains(Container container, String query, Map<String, Integer> items) {
         int total = 0;
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
@@ -234,6 +363,126 @@ public class StorageScanner {
                     total += stack.getCount();
                     items.merge(itemId, stack.getCount(), Integer::sum);
                 }
+            }
+        }
+        return total;
+    }
+
+    private static int countMatchingContains(ServerLevel level, BlockPos pos, BlockEntity blockEntity,
+                                             String query, Map<String, Integer> items) {
+        if (blockEntity instanceof Container container) {
+            int found = countMatchingContains(container, query, items);
+            if (found > 0) return found;
+        }
+
+        ResourceHandler<ItemResource> handler = Capabilities.Item.BLOCK.getCapability(
+            level, pos, blockEntity.getBlockState(), blockEntity, null
+        );
+        if (handler == null) {
+            for (Direction direction : Direction.values()) {
+                handler = Capabilities.Item.BLOCK.getCapability(
+                    level, pos, blockEntity.getBlockState(), blockEntity, direction
+                );
+                if (handler != null) break;
+            }
+        }
+        return countMatchingContains(handler, query, items);
+    }
+
+    private static int countMatchingContains(Entity entity, String query, Map<String, Integer> items) {
+        ResourceHandler<ItemResource> handler = Capabilities.Item.ENTITY.getCapability(entity, null);
+        int found = countMatchingContains(handler, query, items);
+        if (found > 0) return found;
+        for (Direction direction : Direction.values()) {
+            handler = Capabilities.Item.ENTITY_AUTOMATION.getCapability(entity, direction);
+            found = countMatchingContains(handler, query, items);
+            if (found > 0) return found;
+        }
+        return 0;
+    }
+
+    private static int countMatchingContains(ResourceHandler<ItemResource> handler,
+                                             String query, Map<String, Integer> items) {
+        if (handler == null) return 0;
+
+        int total = 0;
+        for (int slot = 0; slot < handler.size(); slot++) {
+            ItemResource resource = handler.getResource(slot);
+            if (resource == null || resource.isEmpty()) continue;
+            String itemId = BuiltInRegistries.ITEM.getKey(resource.getItem()).getPath().toLowerCase();
+            String displayName = resource.getHoverName().getString().toLowerCase();
+            long amount = handler.getAmountAsLong(slot);
+            if ((itemId.contains(query) || displayName.contains(query)) && amount > 0) {
+                int count = (int) Math.min(amount, Integer.MAX_VALUE);
+                total += count;
+                items.merge(itemId, count, Integer::sum);
+            }
+        }
+        return total;
+    }
+
+    private static int countMatchingSuffix(ServerLevel level, BlockPos pos, BlockEntity blockEntity,
+                                           String suffix, Map<String, Integer> items) {
+        if (blockEntity instanceof Container container) {
+            int found = countMatchingSuffix(container, suffix, items);
+            if (found > 0) return found;
+        }
+
+        ResourceHandler<ItemResource> handler = Capabilities.Item.BLOCK.getCapability(
+            level, pos, blockEntity.getBlockState(), blockEntity, null
+        );
+        if (handler == null) {
+            for (Direction direction : Direction.values()) {
+                handler = Capabilities.Item.BLOCK.getCapability(
+                    level, pos, blockEntity.getBlockState(), blockEntity, direction
+                );
+                if (handler != null) break;
+            }
+        }
+        return countMatchingSuffix(handler, suffix, items);
+    }
+
+    private static int countMatchingSuffix(Entity entity, String suffix, Map<String, Integer> items) {
+        ResourceHandler<ItemResource> handler = Capabilities.Item.ENTITY.getCapability(entity, null);
+        int found = countMatchingSuffix(handler, suffix, items);
+        if (found > 0) return found;
+        for (Direction direction : Direction.values()) {
+            handler = Capabilities.Item.ENTITY_AUTOMATION.getCapability(entity, direction);
+            found = countMatchingSuffix(handler, suffix, items);
+            if (found > 0) return found;
+        }
+        return 0;
+    }
+
+    private static int countMatchingSuffix(Container container, String suffix, Map<String, Integer> items) {
+        int total = 0;
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            ItemStack stack = container.getItem(slot);
+            if (!stack.isEmpty()) {
+                String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().toLowerCase();
+                if (itemId.endsWith(suffix)) {
+                    int count = stack.getCount();
+                    total += count;
+                    items.merge(itemId, count, Integer::sum);
+                }
+            }
+        }
+        return total;
+    }
+
+    private static int countMatchingSuffix(ResourceHandler<ItemResource> handler,
+                                           String suffix, Map<String, Integer> items) {
+        if (handler == null) return 0;
+        int total = 0;
+        for (int slot = 0; slot < handler.size(); slot++) {
+            ItemResource resource = handler.getResource(slot);
+            if (resource == null || resource.isEmpty()) continue;
+            String itemId = BuiltInRegistries.ITEM.getKey(resource.getItem()).getPath().toLowerCase();
+            long amount = handler.getAmountAsLong(slot);
+            if (itemId.endsWith(suffix) && amount > 0) {
+                int count = (int) Math.min(amount, Integer.MAX_VALUE);
+                total += count;
+                items.merge(itemId, count, Integer::sum);
             }
         }
         return total;

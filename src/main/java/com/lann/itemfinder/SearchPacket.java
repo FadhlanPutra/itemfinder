@@ -1,6 +1,5 @@
 package com.lann.itemfinder;
 
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -12,11 +11,12 @@ public class SearchPacket implements CustomPacketPayload {
         Identifier.parse("itemfinder:search_request")
     );
 
-    public static final StreamCodec<FriendlyByteBuf, SearchPacket> CODEC =
+    public static final StreamCodec<FriendlyByteBuf, SearchPacket> STREAM_CODEC =
         StreamCodec.of(
             (buf, packet) -> buf.writeUtf(packet.itemId),
             buf -> new SearchPacket(buf.readUtf())
         );
+    public static final StreamCodec<FriendlyByteBuf, SearchPacket> CODEC = STREAM_CODEC;
 
     public final String itemId;
 
@@ -29,7 +29,4 @@ public class SearchPacket implements CustomPacketPayload {
         return TYPE;
     }
 
-    public static void register() {
-        PayloadTypeRegistry.serverboundPlay().register(TYPE, CODEC);
-    }
 }

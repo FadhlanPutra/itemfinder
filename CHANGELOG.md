@@ -11,6 +11,31 @@ Reference: https://keepachangelog.com/en/1.1.0/
 
  -->
 
+## [1.0.4] - 2026-12-03
+
+### FIXED
+- Removed the 500-item grid limit that could hide valid registry items.
+- Restored radius-based server block scanning while retaining the JEI-style UI.
+- Added Netherite and generic suffix coverage to item search tests.
+
+## [1.0.3] - 2026-12-03
+
+### ADDED
+- JEI-style scrollable item grid with suffix-based item filtering.
+- Server and cache suffix searches for all item IDs matching the typed ending.
+
+### CHANGED
+- Replaced the old fixed item-grid layout with a screen-height-aware scrollable layout.
+- Search entries now support finding item types by suffix instead of requiring one exact item ID.
+
+## [1.0.2] - 2026-12-03
+
+### FIXED
+- Server-side searches now enumerate loaded chunk block entities instead of scanning every block position in the radius.
+- Live server searches are detected reliably and exact item searches no longer fall back to stale cache results.
+- Modded NeoForge item-handler containers are included in exact and contains searches.
+- NeoForge runtime metadata accepts NeoForge 26.1.2.126 and newer builds.
+
 
 ## [1.0.1] - 2026-10-13
 

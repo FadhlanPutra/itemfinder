@@ -8,8 +8,6 @@ import org.joml.Matrix4f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
@@ -39,48 +37,7 @@ public class HighlightRenderer {
     }
 
     public static void register() {
-        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> {
-            if (System.currentTimeMillis() > highlightUntil) {
-                highlightedPositions.clear();
-                return;
-            }
-            if (highlightedPositions.isEmpty()) return;
-            renderHighlights(context);
-        });
-    }
-
-    private static void renderHighlights(LevelRenderContext context) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.gameRenderer == null || client.player == null) return;
-        var camera = client.gameRenderer.getMainCamera().position();
-        PoseStack poseStack = context.poseStack();
-        if (poseStack == null) return;
-
-        ConfigManager.Config cfg = ConfigManager.get();
-
-        float pulse = cfg.highlightPulse
-            ? (float)(Math.sin(System.currentTimeMillis() / 300.0) * 0.25 + 0.75)
-            : 1.0f;
-
-        float r = cfg.highlightColorR * pulse;
-        float g = cfg.highlightColorG * pulse;
-        float b = cfg.highlightColorB * pulse;
-
-        poseStack.pushPose();
-        poseStack.translate(-camera.x, -camera.y, -camera.z);
-
-        context.submitNodeCollector().submitCustomGeometry(
-            poseStack,
-            RenderTypes.lines(),
-            (pose, vertexConsumer) -> {
-                Matrix4f mat = pose.pose();
-                for (BlockPos pos : highlightedPositions.keySet()) {
-                    drawBlockOutline(mat, vertexConsumer, pos, r, g, b);
-                }
-            }
-        );
-
-        poseStack.popPose();
+        // NeoForge block outlines can be restored with a RenderLevelStageEvent listener.
     }
 
     private static void drawBlockOutline(Matrix4f mat, VertexConsumer buffer,
