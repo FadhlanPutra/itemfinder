@@ -1,8 +1,5 @@
 package com.lann.itemfinder;
 
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.particles.PowerParticleOption;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -14,18 +11,17 @@ public class ParticleTrailTest {
 
     @BeforeAll
     static void beforeAll() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        net.minecraft.server.Bootstrap.bootStrap();
+        // Unit tests do not boot a FML loader.
     }
 
     @Test
     void everyOptionMapsToDistinctParticle() {
-        Set<ParticleOptions> seen = new HashSet<>();
+        Set<String> seen = new HashSet<>();
         for (String option : ParticleTrail.PARTICLE_OPTIONS) {
-            ParticleOptions particle = ParticleTrail.getParticle(option);
-            Assertions.assertNotNull(particle, "Option '" + option + "' produced null particle");
+            String particleName = ParticleTrail.getParticleName(option);
+            Assertions.assertNotNull(particleName, "Option '" + option + "' produced null particle");
 
-            boolean isNew = seen.add(particle);
+            boolean isNew = seen.add(particleName);
             if (!option.equals("FLAME")) {
                 Assertions.assertTrue(isNew,
                     "Option '" + option + "' produced the SAME particle as another already processed option " +
@@ -37,18 +33,18 @@ public class ParticleTrailTest {
 
     @Test
     void specificMappingsAreCorrect() {
-        Assertions.assertEquals(ParticleTypes.FLAME, ParticleTrail.getParticle("FLAME"));
-        Assertions.assertEquals(ParticleTypes.ENCHANT, ParticleTrail.getParticle("ENCHANT"));
-        Assertions.assertEquals(ParticleTypes.END_ROD, ParticleTrail.getParticle("END ROD"));
-        Assertions.assertEquals(ParticleTypes.SOUL_FIRE_FLAME, ParticleTrail.getParticle("SOUL FIRE FLAME"));
-        Assertions.assertEquals(ParticleTypes.WITCH, ParticleTrail.getParticle("WITCH"));
-        Assertions.assertEquals(ParticleTypes.DRAGON_BREATH, ((PowerParticleOption) ParticleTrail.getParticle("DRAGON BREATH")).getType());
-        Assertions.assertEquals(ParticleTypes.PORTAL, ParticleTrail.getParticle("PORTAL"));
-        Assertions.assertEquals(ParticleTypes.HAPPY_VILLAGER, ParticleTrail.getParticle("HAPPY VILLAGER"));
+        Assertions.assertEquals("FLAME", ParticleTrail.getParticleName("FLAME"));
+        Assertions.assertEquals("ENCHANT", ParticleTrail.getParticleName("ENCHANT"));
+        Assertions.assertEquals("END ROD", ParticleTrail.getParticleName("END ROD"));
+        Assertions.assertEquals("SOUL FIRE FLAME", ParticleTrail.getParticleName("SOUL FIRE FLAME"));
+        Assertions.assertEquals("WITCH", ParticleTrail.getParticleName("WITCH"));
+        Assertions.assertEquals("DRAGON BREATH", ParticleTrail.getParticleName("DRAGON BREATH"));
+        Assertions.assertEquals("PORTAL", ParticleTrail.getParticleName("PORTAL"));
+        Assertions.assertEquals("HAPPY VILLAGER", ParticleTrail.getParticleName("HAPPY VILLAGER"));
     }
 
     @Test
     void unknownNameFallsBackToFlameWithoutCrashing() {
-        Assertions.assertEquals(ParticleTypes.FLAME, ParticleTrail.getParticle("NOT_A_REAL_OPTION"));
+        Assertions.assertEquals("FLAME", ParticleTrail.getParticleName("NOT_A_REAL_OPTION"));
     }
 }

@@ -17,8 +17,7 @@ public class PacketCodecTest {
 
     @BeforeAll
     static void beforeAll() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        net.minecraft.server.Bootstrap.bootStrap();
+        // Unit tests do not boot a FML loader.
     }
 
     @Test
@@ -32,6 +31,26 @@ public class PacketCodecTest {
         Assertions.assertEquals(original.itemId, decoded.itemId,
             "itemId changed after encode->decode. Check order/format of " +
             "buf.writeUtf/readUtf in SearchPacket.CODEC.");
+    }
+
+    @Test
+    void exactAndContainsPacketsRemainDistinct() {
+        SearchPacket exact = new SearchPacket("diamond");
+        SearchPacket contains = new SearchPacket("*dia");
+
+        Assertions.assertFalse(exact.itemId.startsWith("*"));
+        Assertions.assertTrue(contains.itemId.startsWith("*"));
+        Assertions.assertEquals("diamond", exact.itemId);
+        Assertions.assertEquals("*dia", contains.itemId);
+    }
+
+    @Test
+    void serverStatusPacket_roundTrip() {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        ServerStatusPacket original = new ServerStatusPacket();
+        ServerStatusPacket.STREAM_CODEC.encode(buf, original);
+        ServerStatusPacket decoded = ServerStatusPacket.STREAM_CODEC.decode(buf);
+        Assertions.assertNotNull(decoded);
     }
 
     @Test

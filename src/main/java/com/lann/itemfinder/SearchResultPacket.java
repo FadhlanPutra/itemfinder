@@ -1,6 +1,5 @@
 package com.lann.itemfinder;
 
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -18,7 +17,7 @@ public class SearchResultPacket implements CustomPacketPayload {
         Identifier.parse("itemfinder:search_result")
     );
 
-    public static final StreamCodec<FriendlyByteBuf, SearchResultPacket> CODEC =
+    public static final StreamCodec<FriendlyByteBuf, SearchResultPacket> STREAM_CODEC =
         StreamCodec.of(
             (buf, packet) -> {
                 buf.writeInt(packet.results.size());
@@ -52,6 +51,7 @@ public class SearchResultPacket implements CustomPacketPayload {
                 return new SearchResultPacket(results);
             }
         );
+    public static final StreamCodec<FriendlyByteBuf, SearchResultPacket> CODEC = STREAM_CODEC;
 
     public final List<StorageScanner.SearchResult> results;
 
@@ -64,7 +64,4 @@ public class SearchResultPacket implements CustomPacketPayload {
         return TYPE;
     }
 
-    public static void register() {
-        PayloadTypeRegistry.clientboundPlay().register(TYPE, CODEC);
-    }
 }

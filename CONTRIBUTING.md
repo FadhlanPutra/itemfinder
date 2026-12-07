@@ -25,7 +25,7 @@ This document is for developers who want to fork, contribute, or build on top of
 
 ## 🧭 Project Overview
 
-Item Finder is a Fabric mod for Minecraft 26.3 that allows players to search for items across nearby storage containers. It supports both singleplayer and multiplayer (with or without server-side installation).
+Item Finder is available for Fabric and NeoForge across supported Minecraft versions. It allows players to search for items across nearby storage containers and supports both singleplayer and multiplayer (with or without server-side installation).
 
 **Key design decisions:**
 - Client-side GUI with server-side scan logic (via Fabric Networking packets)
@@ -39,10 +39,11 @@ Item Finder is a Fabric mod for Minecraft 26.3 that allows players to search for
 
 | Tool | Version |
 |---|---|
-| Minecraft | 26.3 |
+| Minecraft | 26.1.2+ |
 | Java | 25 |
 | Fabric Loader | 0.19.5+ |
-| Fabric API | 0.160.6+26.3 |
+| Fabric API | 0.145.4+26.1.2 or newer per version branch |
+| NeoForge | 26.1.2.130 (26.1.2 branch) |
 | Gradle | 9.x (via wrapper) |
 | Mappings | Mojang Official |
 | Optional | ModMenu 13.0.0 |

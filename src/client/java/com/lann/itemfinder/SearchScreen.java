@@ -31,10 +31,11 @@ public class SearchScreen extends Screen {
     private boolean showingConfig  = false;
     private int hoveredSlot = -1;
     private int resultScrollOffset = 0;
+    private int itemGridScrollOffset = 0;
 
     private static final int MAX_VISIBLE_RESULTS = 10;
     private static final int ITEM_SIZE  = 18;
-    private static final int GRID_COLS  = 9;
+    private static final int GRID_COLS  = 11;
 
     // ── Config panel ────────────────────
     private static final int CFG_START = 78;
@@ -162,7 +163,9 @@ public class SearchScreen extends Screen {
         statusQuery = "";
         statusCount = 0;
         statusFound = false;
-        statusCache = false;        resultScrollOffset = 0;
+        statusCache = false;
+        resultScrollOffset = 0;
+        itemGridScrollOffset = 0;
         lastQuery = query.trim().toLowerCase();
 
         if (lastQuery.length() < 2) { matchingItems.clear(); return; }
@@ -173,10 +176,18 @@ public class SearchScreen extends Screen {
             String itemId   = id.getPath().toLowerCase();
             String dispName = item.getDefaultInstance().getHoverName().getString().toLowerCase();
 
-            if (matchesQuery(itemId, dispName, lastQuery, ConfigManager.get().searchByEnglish)) {
+            if (matchesQuery(itemId, dispName, lastQuery, ConfigManager.get().searchByEnglish)
+                || matchesSuffix(itemId, dispName, lastQuery, ConfigManager.get().searchByEnglish)) {
                 matchingItems.add(new ItemStack(item));
             }
         }
+    }
+
+    static boolean matchesSuffix(String itemId, String displayName, String query, boolean searchByEnglish) {
+        if (query == null || query.isBlank()) return false;
+        String suffix = query.trim().toLowerCase();
+        return itemId.toLowerCase().endsWith(suffix)
+            || (searchByEnglish && displayName.toLowerCase().endsWith(suffix));
     }
 
     /**
@@ -240,6 +251,15 @@ public class SearchScreen extends Screen {
             resultScrollOffset = Math.max(0, Math.min(resultScrollOffset, max));
             return true;
         }
+        if (!showingResults && !showingConfig && !matchingItems.isEmpty()) {
+            int rows = Math.max(1, (this.height - 110) / ITEM_SIZE);
+            int maxOffset = Math.max(0,
+                (int) Math.ceil((double) matchingItems.size() / GRID_COLS) - rows);
+            itemGridScrollOffset = Math.max(0,
+                Math.min(maxOffset, itemGridScrollOffset - (int) sy));
+            hoveredSlot = getSlotAt(mx, my);
+            return true;
+        }
         return super.mouseScrolled(mx, my, sx, sy);
     }
 
@@ -269,7 +289,7 @@ public class SearchScreen extends Screen {
         int col = (int)(mx - gx) / ITEM_SIZE;
         int row = (int)(my - gy) / ITEM_SIZE;
         if (col < 0 || col >= GRID_COLS) return -1;
-        int slot = row * GRID_COLS + col;
+        int slot = (row + itemGridScrollOffset) * GRID_COLS + col;
         if (slot < 0 || slot >= matchingItems.size()) return -1;
         int cx = gx + col * ITEM_SIZE, cy = gy + row * ITEM_SIZE;
         if (mx >= cx && mx < cx + ITEM_SIZE && my >= cy && my < cy + ITEM_SIZE) return slot;
@@ -298,7 +318,7 @@ public class SearchScreen extends Screen {
         ItemFinderMod.LOGGER.info("[ItemFinder] doSearch: serverHasMod=" + ServerDetector.serverHasMod() + ", targetId=" + targetId);
         if (ServerDetector.serverHasMod()) {
             ClientNetworkHandler.onResultReceived = results -> handleResults(results, label, false);
-            ClientNetworkHandler.sendSearchAllRequest(targetId);
+            ClientNetworkHandler.sendSearchExactRequest(targetId);
         } else {
             BlockPos playerPos = client.player.blockPosition();
             List<CacheManager.CacheSearchResult> cacheResults =
@@ -327,11 +347,11 @@ public class SearchScreen extends Screen {
 
         if (ServerDetector.serverHasMod()) {
             ClientNetworkHandler.onResultReceived = results -> handleResults(results, query, false);
-            ClientNetworkHandler.sendSearchAllRequest(query);
+            ClientNetworkHandler.sendSearchSuffixRequest(query);
         } else {
             BlockPos playerPos = client.player.blockPosition();
             List<CacheManager.CacheSearchResult> cacheResults =
-                CacheManager.searchContains(playerPos, ConfigManager.get().radius, query);
+                CacheManager.searchSuffix(playerPos, ConfigManager.get().radius, query);
             ItemFinderMod.LOGGER.info("[ItemFinder] doSearchAll cache mode: " + cacheResults.size() + " results");
             handleCacheResults(cacheResults, query);
         }
@@ -464,11 +484,17 @@ public class SearchScreen extends Screen {
             return;
         }
         int gx = this.width / 2 - (GRID_COLS * ITEM_SIZE) / 2, gy = 60;
-        int rows = (int) Math.ceil((double) matchingItems.size() / GRID_COLS);
+        int rows = Math.max(1, (this.height - 110) / ITEM_SIZE);
+        int totalRows = (int) Math.ceil((double) matchingItems.size() / GRID_COLS);
+        itemGridScrollOffset = Math.min(itemGridScrollOffset,
+            Math.max(0, totalRows - rows));
         int gw = GRID_COLS * ITEM_SIZE, gh = rows * ITEM_SIZE;
         g.fill(gx - 2, gy - 2, gx + gw + 2, gy + gh + 2, 0x55000000);
-        for (int i = 0; i < matchingItems.size(); i++) {
-            int col = i % GRID_COLS, row = i / GRID_COLS;
+        for (int i = itemGridScrollOffset * GRID_COLS;
+             i < Math.min(matchingItems.size(), (itemGridScrollOffset + rows) * GRID_COLS);
+             i++) {
+            int gridIndex = i - itemGridScrollOffset * GRID_COLS;
+            int col = gridIndex % GRID_COLS, row = gridIndex / GRID_COLS;
             int ix = gx + col * ITEM_SIZE, iy = gy + row * ITEM_SIZE;
             if (i == hoveredSlot) g.fill(ix, iy, ix + ITEM_SIZE, iy + ITEM_SIZE, 0x55FFFFFF);
             g.item(matchingItems.get(i), ix + 1, iy + 1);

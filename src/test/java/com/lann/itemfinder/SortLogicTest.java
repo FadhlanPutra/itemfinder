@@ -15,8 +15,7 @@ public class SortLogicTest {
 
     @BeforeAll
     static void beforeAll() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        net.minecraft.server.Bootstrap.bootStrap();
+        // Unit tests do not boot a FML loader.
     }
 
     private static final BlockPos PLAYER_POS = new BlockPos(0, 64, 0);
