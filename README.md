@@ -93,7 +93,7 @@ When playing on a server without the mod installed server-side, Item Finder fall
 
 ## ⚙️ Configuration
 
-Press ⚙ Config in the search screen, or access it via Mod Menu.
+Press ⚙ Config in the search screen.
 
 | Setting | Description | Default |
 |---|---|---|
@@ -104,3 +104,9 @@ Press ⚙ Config in the search screen, or access it via Mod Menu.
 | Send to Chat | Print results in chat | ON |
 | Particle Trail | Show particle path to containers | ON |
 | Particle Type | Which particle effect to use | END ROD |
+
+---
+
+## 🙏 Credits
+
+- NeoForge 26.1.2 port by [Coaxgames](https://github.com/Coaxgames)

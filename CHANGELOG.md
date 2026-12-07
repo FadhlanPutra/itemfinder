@@ -13,6 +13,8 @@ Reference: https://keepachangelog.com/en/1.1.0/
 
 ## [1.0.4] - 2026-12-03
 
+Versions 1.0.2 to 1.0.4 (NeoForge 26.1.2) were developed by [Coaxgames](https://github.com/Coaxgames).
+
 ### FIXED
 - Removed the 500-item grid limit that could hide valid registry items.
 - Restored radius-based server block scanning while retaining the JEI-style UI.
@@ -39,7 +41,7 @@ Reference: https://keepachangelog.com/en/1.1.0/
 
 ## [1.0.1] - 2026-10-13
 
-## FIXED
+### FIXED
 - Container names in search results now appear as translated names
   ("Chest", "Ender Chest", "Chest Boat") instead of internal class names
   (`class_2595`, "Chestblockentity").

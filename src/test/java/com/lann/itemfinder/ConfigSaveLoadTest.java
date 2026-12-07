@@ -94,6 +94,7 @@ public class ConfigSaveLoadTest {
 
     @Test
     void corruptedConfigFileFallsBackToDefaultsWithoutCrashing() throws IOException {
+        Files.createDirectories(configPath.getParent());
         Files.write(configPath, "{ this is not valid json".getBytes());
         Assertions.assertDoesNotThrow(ConfigManager::load,
             "load() must remain safe (fallback to default) even with corrupt config file, not crash");
