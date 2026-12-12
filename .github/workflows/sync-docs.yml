@@ -2,7 +2,7 @@ name: Sync Documentation
 
 on:
   push:
-    branches: [26.3]
+    branches: [26.4]
     paths:
       - README.md
       - CHANGELOG.md
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SOURCE: "26.3"
+  SOURCE: "26.4"
   FILES: "README.md CHANGELOG.md LICENSE CONTRIBUTING.md screenshots src/main/resources/assets/itemfinder/icon.png"
 
 jobs:

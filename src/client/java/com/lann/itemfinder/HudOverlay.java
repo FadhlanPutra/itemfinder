@@ -7,7 +7,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.ChatFormatting;
 
 import java.util.Map;
@@ -22,7 +21,7 @@ public class HudOverlay {
         );
     }
 
-    private static void renderHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    private static void renderHud(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
         if (HighlightRenderer.highlightedPositions.isEmpty()) return;

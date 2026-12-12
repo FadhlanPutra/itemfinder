@@ -91,7 +91,7 @@ public class ModConfigScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
         g.fill(0, 0, this.width, this.height, 0xC0101018);
 
         ConfigManager.Config cfg = ConfigManager.get();
@@ -160,7 +160,7 @@ public class ModConfigScreen extends Screen {
             Component.translatable("gui.itemfinder.config_save_hint").copy().withStyle(net.minecraft.ChatFormatting.GRAY),
             cx, panelBottom + 4, 0xAAAAAA);
 
-        super.extractRenderState(g, mx, my, delta);
+        super.extractRenderState(g);
     }
 
     @Override

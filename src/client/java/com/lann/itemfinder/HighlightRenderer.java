@@ -8,8 +8,8 @@ import org.joml.Matrix4f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
@@ -39,7 +39,7 @@ public class HighlightRenderer {
     }
 
     public static void register() {
-        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> {
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
             if (System.currentTimeMillis() > highlightUntil) {
                 highlightedPositions.clear();
                 return;
@@ -49,7 +49,7 @@ public class HighlightRenderer {
         });
     }
 
-    private static void renderHighlights(LevelRenderContext context) {
+    private static void renderHighlights(LevelSubmitContext context) {
         Minecraft client = Minecraft.getInstance();
         if (client.gameRenderer == null || client.player == null) return;
         var camera = client.gameRenderer.mainCamera().position();

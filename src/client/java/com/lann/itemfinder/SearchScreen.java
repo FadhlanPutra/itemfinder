@@ -433,12 +433,14 @@ public class SearchScreen extends Screen {
 
     // ── Render ──────────────────────────────────────────────────────────────
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mx = g.mouseX();
+        int my = g.mouseY();
         updateButtonVisibility();
 
         if (showingConfig) renderConfigBackground(g);
 
-        super.extractRenderState(g, mx, my, delta);
+        super.extractRenderState(g);
 
         TextDrawer.drawCenteredString(g,
             Component.translatable("gui.itemfinder.title").getString(),
@@ -590,7 +592,7 @@ public class SearchScreen extends Screen {
         int i = 0;
         for (var widget : this.children()) {
             if (i > 3 && widget instanceof Button btn) {
-                btn.visible = showingConfig;
+                btn.setVisible(showingConfig);
             }
             i++;
         }
